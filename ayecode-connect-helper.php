@@ -3,6 +3,46 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Update guard version negotiation. Every copy of this package registers its version when the file is included,
+ * and only the newest copy loads and starts the guard, on every request (cron runs auto updates).
+ */
+( function () {
+	global $ayecode_update_guard_version, $ayecode_update_guard_file_key;
+
+	$this_version = '1.0.6';
+	$this_key     = md5( __FILE__ );
+	$boot         = function () {
+		$file = dirname( __FILE__ ) . '/class-ayecode-update-guard.php';
+		if ( file_exists( $file ) ) {
+			include_once $file;
+			AyeCode_Update_Guard::instance();
+		}
+	};
+
+	if ( empty( $ayecode_update_guard_version ) || version_compare( $this_version, $ayecode_update_guard_version, '>' ) ) {
+		$ayecode_update_guard_version  = $this_version;
+		$ayecode_update_guard_file_key = $this_key;
+	}
+
+	if ( did_action( 'plugins_loaded' ) && ! did_action( 'ayecode_update_guard_booted' ) ) {
+		// Loaded after plugins_loaded: no time to negotiate, so the newest copy seen so far starts.
+		if ( $ayecode_update_guard_file_key === $this_key ) {
+			do_action( 'ayecode_update_guard_booted' );
+			$boot();
+		}
+		return;
+	}
+
+	add_action( 'plugins_loaded', function () use ( $this_key, $boot ) {
+		global $ayecode_update_guard_file_key;
+		if ( $ayecode_update_guard_file_key === $this_key && ! did_action( 'ayecode_update_guard_booted' ) ) {
+			do_action( 'ayecode_update_guard_booted' );
+			$boot();
+		}
+	}, 1 );
+} )();
+
 if ( ! class_exists( "AyeCode_Connect_Helper" ) ) {
 	/**
 	 * Allow the quick setup and connection of our AyeCode Connect plugin.
@@ -12,7 +52,7 @@ if ( ! class_exists( "AyeCode_Connect_Helper" ) ) {
 	class AyeCode_Connect_Helper {
 
 		// Hold the version number
-		var $version = "1.0.5";
+		var $version = "1.0.6";
 
 		// Hold the default strings.
 		var $strings = array();

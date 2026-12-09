@@ -1,3 +1,9 @@
+= 1.0.6 - TBD =
+* Update guard: the newest copy of this package starts on every request, not only on a core's admin pages - ADDED
+* Update guard: never auto update GeoDirectory, UsersWP, Invoicing or BlockStrap from version 2 to version 3 - ADDED
+* Update guard: major update warning on the Plugins screen for a version 3 offer - ADDED
+* Update guard: "Version 3 is available" admin notice with a backup tick box, bulk update and AyeCode Connect install option - ADDED
+
 = 1.0.5 - 2026-01-20 =
 * Extra sanitization for AyeCode Connect plugin install request - FIXED/SECURITY
 
