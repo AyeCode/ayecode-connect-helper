@@ -294,7 +294,9 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		 * Make sure the connect helper's install ajax action is available for the notice.
 		 */
 		public function maybe_init_connect_helper() {
-			if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'AyeCode_Connect_Helper' ) || $this->wpeu_active() ) {
+			// Only when the notice can show its install button (an offer is pending) or for the install ajax request, so a
+			// core that constructs its own helper later still registers the action with its own strings.
+			if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'AyeCode_Connect_Helper' ) || $this->wpeu_active() || ( ! wp_doing_ajax() && ! $this->get_major_offers() ) ) {
 				return;
 			}
 

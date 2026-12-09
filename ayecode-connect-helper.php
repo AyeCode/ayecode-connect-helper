@@ -15,14 +15,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 ( function () {
 	global $ayecode_update_guard_version, $ayecode_update_guard_file_key;
 
+	// Keep in step with AyeCode_Connect_Helper::$version and composer.json: a release that bumps those but not this
+	// loses the negotiation to an older copy, and its guard code never runs.
 	$this_version = '1.0.6';
 	$this_key     = md5( __FILE__ );
-	$boot         = function () {
-		$file = dirname( __FILE__ ) . '/class-ayecode-update-guard.php';
-		if ( file_exists( $file ) ) {
-			include_once $file;
-			AyeCode_Update_Guard::instance();
-		}
+	$guard_file   = dirname( __FILE__ ) . '/class-ayecode-update-guard.php';
+
+	// A copy without the guard (an old single file copy, or a build that dropped it) must not claim the role: it would
+	// mark the guard as started and start nothing.
+	if ( ! file_exists( $guard_file ) ) {
+		return;
+	}
+
+	$boot = function () use ( $guard_file ) {
+		include_once $guard_file;
+		AyeCode_Update_Guard::instance();
 	};
 
 	if ( empty( $ayecode_update_guard_version ) || version_compare( $this_version, $ayecode_update_guard_version, '>' ) ) {
