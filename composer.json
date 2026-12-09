@@ -1,6 +1,6 @@
 {
   "name": "ayecode/ayecode-connect-helper",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "library",
   "description": "Provides helper functionality for installing AyeCode Connect.",
   "keywords": ["AyeCode","AyeCode Connect","wp"],
@@ -24,6 +24,6 @@
     "wp-coding-standards/wpcs": "*"
   },
   "autoload": {
-    "classmap": ["ayecode-connect-helper.php"]
+    "files": ["ayecode-connect-helper.php"]
   }
 }
