@@ -1,11 +1,16 @@
 <?php
+// Loaded through Composer's "files" autoload, so it is also included outside WordPress (composer scripts, test
+// bootstraps): return, not exit.
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	return;
 }
 
 /**
  * Update guard version negotiation. Every copy of this package registers its version when the file is included,
- * and only the newest copy loads and starts the guard, on every request (cron runs auto updates).
+ * and the newest copy loads and starts the guard at plugins_loaded, on every request (cron runs auto updates). A copy
+ * included after plugins_loaded can no longer take over: if an older copy already started, that one serves the
+ * request. Equal versions: the first copy included wins. The guard and the AyeCode_Connect_Helper class may come from
+ * different copies; the guard only relies on the helper's constructor and its ajax action.
  */
 ( function () {
 	global $ayecode_update_guard_version, $ayecode_update_guard_file_key;
@@ -32,6 +37,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 			$boot();
 		}
 		return;
+	}
+
+	if ( did_action( 'plugins_loaded' ) ) {
+		return; // Too late to boot, and a guard is already running.
 	}
 
 	add_action( 'plugins_loaded', function () use ( $this_key, $boot ) {

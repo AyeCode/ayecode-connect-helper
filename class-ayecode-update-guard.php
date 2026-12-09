@@ -27,9 +27,9 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		const DISMISS_META = 'ayecode_v3_notice_dismissed';
 
 		/**
-		 * The WP Easy Updates main plugin file.
+		 * The first WP Easy Updates version with the version 3 upgrade screen.
 		 */
-		const WPEU_FILE = 'wp-easy-updates/external-updates.php';
+		const WPEU_SCREEN_VERSION = '2.0.2';
 
 		/**
 		 * The single instance.
@@ -68,7 +68,9 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 			add_action( 'admin_notices', array( $this, 'maybe_show_notice' ) );
 			add_action( 'network_admin_notices', array( $this, 'maybe_show_notice' ) );
 			add_action( 'wp_ajax_ayecode_v3_notice_dismiss', array( $this, 'ajax_dismiss' ) );
+			// admin-ajax.php also fires admin_init, which is how the notice's install button finds its ajax handler.
 			add_action( 'admin_init', array( $this, 'maybe_init_connect_helper' ) );
+			add_filter( 'plugin_auto_update_setting_html', array( $this, 'auto_update_setting_html' ), 10, 2 );
 		}
 
 		/**
@@ -95,7 +97,7 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			}
 
-			return get_plugins();
+			return get_plugins(); // Cached by WordPress for the request.
 		}
 
 		/**
@@ -208,16 +210,14 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		}
 
 		/**
-		 * Is WP Easy Updates active?
+		 * Is a WP Easy Updates with the version 3 upgrade screen active? An older one would leave a dead link, so
+		 * those sites get the same notice as a site without it.
 		 *
 		 * @return bool
 		 */
 		public function wpeu_active() {
-			if ( ! function_exists( 'is_plugin_active' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/plugin.php';
-			}
-
-			return is_plugin_active( self::WPEU_FILE ) || ( is_multisite() && is_plugin_active_for_network( self::WPEU_FILE ) );
+			return defined( 'WP_EASY_UPDATES_ACTIVE' ) && defined( 'WP_EASY_UPDATES_VERSION' )
+			       && version_compare( WP_EASY_UPDATES_VERSION, self::WPEU_SCREEN_VERSION, '>=' );
 		}
 
 		/**
@@ -273,6 +273,24 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		}
 
 		/**
+		 * Our filter_auto_update() also runs for the Plugins screen, where WordPress then replaces the auto-update
+		 * toggle with static text while a version 3 offer is pending. Say why, so it does not look broken.
+		 *
+		 * @param string $html        The column's HTML.
+		 * @param string $plugin_file Plugin file.
+		 *
+		 * @return string
+		 */
+		public function auto_update_setting_html( $html, $plugin_file ) {
+			$offers = $this->get_major_offers();
+			if ( ! isset( $offers[ $plugin_file ] ) ) {
+				return $html;
+			}
+
+			return '<span class="description">' . esc_html__( 'Version 3 is never installed automatically. Your auto-update setting applies again once this site is on version 3.', 'ayecode-connect' ) . '</span>';
+		}
+
+		/**
 		 * Make sure the connect helper's install ajax action is available for the notice.
 		 */
 		public function maybe_init_connect_helper() {
@@ -290,7 +308,8 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		 * Show the "Version 3 is available" notice.
 		 */
 		public function maybe_show_notice() {
-			if ( ! current_user_can( 'update_plugins' ) || get_user_meta( get_current_user_id(), self::DISMISS_META, true ) ) {
+			// Dismissed per site and per major version, so a later major offer shows again.
+			if ( ! current_user_can( 'update_plugins' ) || (int) get_user_option( self::DISMISS_META ) >= self::TARGET_MAJOR ) {
 				return;
 			}
 
@@ -327,7 +346,8 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 					<p>
 						<button type="button" class="button button-primary ayecode-v3-update" disabled data-url="<?php echo esc_url( $this->get_bulk_update_url( array_keys( $offers ) ) ); ?>"><?php esc_html_e( 'Update all to version 3', 'ayecode-connect' ); ?></button>
 					</p>
-					<?php if ( ! $this->connect_active() && current_user_can( 'install_plugins' ) && current_user_can( 'manage_options' ) ) : ?>
+					<?php // The helper only registers its install action for admins on a live domain (not on localhost). ?>
+					<?php if ( ! $this->connect_active() && current_user_can( 'install_plugins' ) && has_action( 'wp_ajax_ayecode_connect_helper' ) ) : ?>
 						<p>
 							<?php esc_html_e( 'Want to stay on version 2? Install AyeCode Connect to keep getting version 2 security fixes for 12 months.', 'ayecode-connect' ); ?>
 							<button type="button" class="button ayecode-v3-connect" data-connecting="<?php esc_attr_e( 'Connecting...', 'ayecode-connect' ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'ayecode-connect-helper' ) ); ?>"><?php esc_html_e( 'Install AyeCode Connect', 'ayecode-connect' ); ?></button>
@@ -347,8 +367,8 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		 * @return string
 		 */
 		public function get_bulk_update_url( $files ) {
-			$plugins = implode( ',', array_map( 'rawurlencode', $files ) );
-			$url     = self_admin_url( 'update.php?action=update-selected&plugins=' . rawurlencode( $plugins ) );
+			// Encoded once, as core's own bulk update links are; update.php urldecodes each file.
+			$url = self_admin_url( 'update.php?action=update-selected&plugins=' . rawurlencode( implode( ',', $files ) ) );
 
 			return wp_nonce_url( $url, 'bulk-update-plugins' );
 		}
@@ -400,7 +420,7 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 				wp_send_json_error();
 			}
 
-			update_user_meta( get_current_user_id(), self::DISMISS_META, 1 );
+			update_user_option( get_current_user_id(), self::DISMISS_META, self::TARGET_MAJOR );
 			wp_send_json_success();
 		}
 	}

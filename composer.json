@@ -24,7 +24,6 @@
     "wp-coding-standards/wpcs": "*"
   },
   "autoload": {
-    "files": ["ayecode-connect-helper.php"],
-    "classmap": ["ayecode-connect-helper.php"]
+    "files": ["ayecode-connect-helper.php"]
   }
 }
