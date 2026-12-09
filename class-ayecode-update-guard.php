@@ -168,6 +168,22 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		public function get_major_offers() {
 			$offers = array();
 
+			// Cheap check first, so an admin page with no offer for our plugins never scans the plugins folder.
+			$transient = get_site_transient( 'update_plugins' );
+			$folders   = $this->get_plugin_folders();
+			$any       = false;
+			if ( is_object( $transient ) && ! empty( $transient->response ) && is_array( $transient->response ) ) {
+				foreach ( array_keys( $transient->response ) as $file ) {
+					if ( in_array( dirname( $file ), $folders, true ) ) {
+						$any = true;
+						break;
+					}
+				}
+			}
+			if ( ! $any ) {
+				return $offers;
+			}
+
 			foreach ( $this->get_installed_cores() as $file => $installed ) {
 				$offered = $this->get_offered_version( $file );
 				if ( $this->is_major_jump( $installed, $offered ) ) {
@@ -282,6 +298,10 @@ if ( ! class_exists( 'AyeCode_Update_Guard', false ) ) {
 		 * @return string
 		 */
 		public function auto_update_setting_html( $html, $plugin_file ) {
+			if ( ! in_array( dirname( $plugin_file ), $this->get_plugin_folders(), true ) ) {
+				return $html;
+			}
+
 			$offers = $this->get_major_offers();
 			if ( ! isset( $offers[ $plugin_file ] ) ) {
 				return $html;

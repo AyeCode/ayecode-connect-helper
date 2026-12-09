@@ -11,8 +11,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * included after plugins_loaded can no longer take over: if an older copy already started, that one serves the
  * request. Equal versions: the first copy included wins. The guard and the AyeCode_Connect_Helper class may come from
  * different copies; the guard only relies on the helper's constructor and its ajax action.
+ *
+ * call_user_func() and not ( function () {} )(): the package supports PHP 5.6, which cannot parse the second, and this
+ * file is included on every request.
  */
-( function () {
+call_user_func( function () {
 	global $ayecode_update_guard_version, $ayecode_update_guard_file_key;
 
 	// Keep in step with AyeCode_Connect_Helper::$version and composer.json: a release that bumps those but not this
@@ -57,7 +60,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			$boot();
 		}
 	}, 1 );
-} )();
+} );
 
 if ( ! class_exists( "AyeCode_Connect_Helper" ) ) {
 	/**
@@ -283,7 +286,8 @@ if ( ! class_exists( "AyeCode_Connect_Helper" ) ) {
 				$redirect    = $client->build_connect_url( $redirect_to );
 				wp_send_json_success( array( 'connect_url' => $redirect ) );
 			} else {
-				wp_send_json_error( $this->strings['error_localhost'] );
+				// The localhost case is refused earlier; here the install itself failed.
+				wp_send_json_error( $this->strings['error'] );
 			}
 			wp_die();
 		}

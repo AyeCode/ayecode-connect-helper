@@ -1,4 +1,5 @@
 = 1.0.6 - TBD =
+* Connect install: a failed install no longer says the site is a localhost - FIXED
 * Update guard: the newest copy of this package starts on every request, not only on our plugins' admin pages - ADDED
 * Update guard: never auto update GeoDirectory, UsersWP, Invoicing or BlockStrap from version 2 to version 3 - ADDED
 * Update guard: major update warning on the Plugins screen for a version 3 offer - ADDED
